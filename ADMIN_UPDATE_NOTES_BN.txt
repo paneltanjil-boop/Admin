@@ -1,0 +1,16 @@
+ETOUR Admin App — Update Notes 1.0.2
+
+Included changes:
+1. Player match statistics now use Realtime Database transactions, reducing lost increments when updates happen close together.
+2. Admin analytics counts a match as completed only when matchStatus is completed or a winner is explicitly recorded; two score values alone no longer count as completion.
+3. User names, email, phone, UID, and ban reason are HTML-escaped in the player list to reduce stored-content script injection risk.
+4. Tournament creation/edit and Manage Match screens now direct admins to assign Room ID/Password from the participant list, where credentials are stored under each joined player's own UID in private_match_access. Shared bracket records are not used for these room credentials.
+5. Admin App version incremented to versionCode 3 / versionName 1.0.2.
+
+Preserved existing Firebase project configuration and database paths.
+
+Verification limits:
+- JavaScript inline script syntax checked successfully (2 non-empty script blocks).
+- Android manifest XML parsed successfully.
+- No local Gradle executable/wrapper is available here, so a full Android APK build/install test was not run. GitHub Actions workflow is configured to build with Gradle 8.7.
+- The current admin PIN gate is client-side and uses app_settings/admin_pin with a fallback PIN if no database value exists. It is not secure authentication. A real admin authorization system and strict Firebase Database Security Rules are required; neither current rules nor a server-side authorization layer was included in the supplied ZIPs.

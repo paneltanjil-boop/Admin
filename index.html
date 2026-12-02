@@ -1254,8 +1254,7 @@ const firebaseConfig = {
                     if(!matches || typeof matches !== 'object') return;
                     Object.values(matches).forEach(m => {
                         if(!m || typeof m !== 'object') return;
-                        const s1=Number(m.score1), s2=Number(m.score2);
-                        if(m.matchStatus === 'completed' || m.winner === 'player1' || m.winner === 'player2' || (Number.isFinite(s1) && Number.isFinite(s2))) completedMatches++;
+                        if(String(m.matchStatus || '').toLowerCase() === 'completed' || m.winner === 'player1' || m.winner === 'player2') completedMatches++;
                     });
                 });
             });
@@ -1444,12 +1443,8 @@ const firebaseConfig = {
                         <label class="form-label" style="margin-top:10px; color:var(--text-muted);">Banner URL</label>
                         <input id="t-banner" class="swal2-input" placeholder="https://...">
                         
+                        <div style="font-size:11px;color:var(--text-muted);background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:10px;">Room ID ও Password টুর্নামেন্ট তৈরি করার পর joined player-এর জন্য Tournament Details থেকে আলাদাভাবে সেট করুন। এতে শুধু সংশ্লিষ্ট joined player নিজের তথ্য দেখতে পারবে।</div>
                         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;">
-                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;">
-    <div><label class="form-label" style="color:var(--text-muted);">Room ID</label><input id="t-room-id" class="swal2-input" placeholder="Room ID"></div>
-    <div><label class="form-label" style="color:var(--text-muted);">Room Password</label><input id="t-room-pass" class="swal2-input" placeholder="Password"></div>
-</div>
-
                             <div><label class="form-label" style="color:var(--text-muted);">Entry Fee (৳)</label><input id="t-entry" type="number" class="swal2-input" value="0"></div>
                             <div><label class="form-label" style="color:var(--text-muted);">Prize Pool (৳)</label><input id="t-prize" type="number" class="swal2-input" value="0"></div>
                         </div>
@@ -1538,12 +1533,8 @@ const firebaseConfig = {
                 html: `
                     <label class="form-label" style="text-align:left; color:var(--text-muted);">Name</label>
                     <input id="e-name" class="swal2-input" value="${t.name}">
+                    <div style="font-size:11px;color:var(--text-muted);background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:10px;">Room ID ও Password joined player-এর জন্য Tournament Details থেকে আলাদাভাবে পরিবর্তন করুন।</div>
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;">
-                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;">
-    <div><label class="form-label" style="text-align:left; color:var(--text-muted);">Room ID</label><input id="e-room-id" class="swal2-input" value="${t.roomId || ''}" style="width:100%; margin:0;"></div>
-    <div><label class="form-label" style="text-align:left; color:var(--text-muted);">Room Password</label><input id="e-room-pass" class="swal2-input" value="${t.roomPass || ''}" style="width:100%; margin:0;"></div>
-</div>
-
                         <div><label class="form-label" style="color:var(--text-muted);">Entry Fee</label><input id="e-entry" type="number" class="swal2-input" value="${t.entryFee || 0}"></div>
                         <div><label class="form-label" style="color:var(--text-muted);">Prize Pool</label><input id="e-prize" type="number" class="swal2-input" value="${t.prizePool || 0}"></div>
                     </div>
@@ -1579,9 +1570,6 @@ const firebaseConfig = {
                     maxPlayers: parseInt(document.getElementById('e-max').value),
                     status: document.getElementById('e-status').value,
                     rules: document.getElementById('e-rules').value,
-                                        roomId: document.getElementById('e-room-id').value,
-                    roomPass: document.getElementById('e-room-pass').value,
-
                     prizeDistribution: document.getElementById('e-prize-dist').value
                 })
             });
@@ -1590,11 +1578,7 @@ const firebaseConfig = {
                 // ===== AUTO PUSH: Room ID/Password বা Live স্ট্যাটাস =====
                 try {
                     const pUids = Object.keys((t && t.participants) || {});
-                    const roomChanged = (formValues.roomId && formValues.roomId !== (t.roomId || '')) || (formValues.roomPass && formValues.roomPass !== (t.roomPass || ''));
                     const wentLive = formValues.status === 'live' && t.status !== 'live';
-                    if(pUids.length && roomChanged) {
-                        await Promise.all(pUids.map(uid => notifyUser(uid, '🔑 রুম আইডি ও পাসওয়ার্ড দেওয়া হয়েছে', (formValues.name || t.name || 'ম্যাচ') + ' — রুম আইডি ও পাসওয়ার্ড দেওয়া হয়েছে। অ্যাপে ম্যাচ ওপেন করে দেখুন।', 'room_access', { tournamentId: key })));
-                    }
                     if(pUids.length && wentLive) {
                         await Promise.all(pUids.map(uid => notifyUser(uid, '🔴 ম্যাচ লাইভ!', (formValues.name || t.name || 'ম্যাচ') + ' এখন লাইভ। এখনই অ্যাপে ঢুকে জয়েন করুন।', 'match_live', { tournamentId: key })));
                     }
@@ -1887,10 +1871,7 @@ const waLink = waNumber ? `https://wa.me/+880${waNumber}` : '';
                         <div style="text-align:center; font-size:15px; font-weight:800; color:#fff; margin-bottom:16px;">
                             ${m.player1} vs ${m.player2}
                         </div>
-                        <label class="form-label" style="color:var(--text-muted);">Match ID / Room ID</label>
-                        <input id="mm-roomid" class="swal2-input" value="${m.roomId || ''}" placeholder="e.g. 12345678">
-                        <label class="form-label" style="margin-top:10px; color:var(--text-muted);">Password</label>
-                        <input id="mm-pass" class="swal2-input" value="${m.roomPass || ''}" placeholder="e.g. abcd1234">
+                        <div style="font-size:11px;color:var(--text-muted);background:var(--bg-input);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:10px;">Room ID ও Password shared bracket-এ নয়; Participants তালিকা থেকে প্রতিটি joined player-এর জন্য আলাদাভাবে দিন।</div>
                         <label class="form-label" style="margin-top:10px; color:var(--text-muted);">Match Start Time</label>
                         <input id="mm-time" class="swal2-input" value="${m.startTime || ''}" placeholder="e.g. 10:30 PM">
                         <label class="form-label" style="margin-top:10px; color:var(--text-muted);">Instructions</label>
@@ -1918,8 +1899,6 @@ const waLink = waNumber ? `https://wa.me/+880${waNumber}` : '';
                 confirmButtonColor: '#6366f1',
                 showCancelButton: true,
                 preConfirm: () => ({
-                    roomId: document.getElementById('mm-roomid').value,
-                    roomPass: document.getElementById('mm-pass').value,
                     startTime: document.getElementById('mm-time').value,
                     instructions: document.getElementById('mm-inst').value,
                     matchStatus: document.getElementById('mm-status').value,
@@ -1936,14 +1915,6 @@ const waLink = waNumber ? `https://wa.me/+880${waNumber}` : '';
                 else updateData.winnerId = null;
 
                 await update(ref(db, `brackets/${tournamentKey}/${roundNum}/${matchId}`), updateData);
-                // ===== AUTO PUSH: ম্যাচের Room ID/Password দুই প্লেয়ারকে =====
-                try {
-                    const roomChanged = (formValues.roomId && formValues.roomId !== (m.roomId || '')) || (formValues.roomPass && formValues.roomPass !== (m.roomPass || ''));
-                    if(roomChanged) {
-                        const ids = [m.player1Id, m.player2Id].filter(Boolean);
-                        await Promise.all(ids.map(uid => notifyUser(uid, '🔑 ম্যাচ রুম রেডি', m.player1 + ' vs ' + m.player2 + ' — রুম আইডি ও পাসওয়ার্ড দেওয়া হয়েছে। অ্যাপে দেখুন।', 'room_access', { tournamentId: tournamentKey })));
-                    }
-                } catch(e) { console.warn('auto push failed', e); }
 
                 if(formValues.winner && formValues.matchStatus === 'completed') {
                     await advanceWinner(tournamentKey, parseInt(roundNum), matchId, formValues.winner, m);
@@ -2149,14 +2120,17 @@ const waLink = waNumber ? `https://wa.me/+880${waNumber}` : '';
 
         async function updatePlayerStats(uid, oppUid, goalsScored, goalsConceded) {
             if(!uid) return;
-            const snap = await get(ref(db, `player_stats/${uid}`));
-            const stats = snap.val() || { tournaments: 0, matches: 0, wins: 0, losses: 0, goalsScored: 0, goalsConceded: 0, totalWinning: 0 };
-            stats.matches = (stats.matches || 0) + 1;
-            stats.goalsScored = (stats.goalsScored || 0) + goalsScored;
-            stats.goalsConceded = (stats.goalsConceded || 0) + goalsConceded;
-            if(goalsScored > goalsConceded) stats.wins = (stats.wins || 0) + 1;
-            else if(goalsScored < goalsConceded) stats.losses = (stats.losses || 0) + 1;
-            await set(ref(db, `player_stats/${uid}`), stats);
+            const scored = Math.max(0, Number(goalsScored) || 0);
+            const conceded = Math.max(0, Number(goalsConceded) || 0);
+            await runTransaction(ref(db, `player_stats/${uid}`), current => {
+                const stats = current || { tournaments: 0, matches: 0, wins: 0, losses: 0, goalsScored: 0, goalsConceded: 0, totalWinning: 0 };
+                stats.matches = (Number(stats.matches) || 0) + 1;
+                stats.goalsScored = (Number(stats.goalsScored) || 0) + scored;
+                stats.goalsConceded = (Number(stats.goalsConceded) || 0) + conceded;
+                if(scored > conceded) stats.wins = (Number(stats.wins) || 0) + 1;
+                else if(scored < conceded) stats.losses = (Number(stats.losses) || 0) + 1;
+                return stats;
+            });
         }
 
         // ===== DISPUTES =====
@@ -2285,21 +2259,30 @@ const waLink = waNumber ? `https://wa.me/+880${waNumber}` : '';
             if(!list) return;
             list.innerHTML = "";
             users.forEach(u => {
+                const safeName = adminEsc(u.username || 'No Name');
+                const rawEmail = (u.email && u.email !== 'undefined' && u.email !== 'null' ? u.email : (u.googleEmail || 'N/A'));
+                const safeEmail = adminEsc(rawEmail) + (u.loginMethod === 'google' ? ' (Google)' : '');
+                const safePhone = adminEsc(u.phone || 'N/A');
+                const safeUid = adminEsc(u.uid || '');
+                const uidArg = adminEsc(JSON.stringify(String(u.uid || '')));
+                const deposit = Number(u.deposit) || 0;
+                const winning = Number(u.winning) || 0;
+                const safeBanReason = adminEsc(u.banReason || 'No reason provided');
                 list.innerHTML += `
                 <div class="flat-card">
-                    <div class="fc-header"><div class="fc-title">${u.username || 'No Name'}</div></div>
-                    <div class="fc-detail"><span>Email:</span> <span class="fc-value" style="font-size:12px;">${(u.email && u.email !== 'undefined' && u.email !== 'null' ? u.email : (u.googleEmail || 'N/A'))}${u.loginMethod === 'google' ? ' (Google)' : ''}</span></div>
-                    <div class="fc-detail"><span>Phone:</span> <span class="fc-value">${u.phone || 'N/A'}</span></div>
-                    <div class="fc-detail"><span>UID:</span> <span class="fc-value" style="font-size:11px;opacity:0.7;">${u.uid}</span></div>
+                    <div class="fc-header"><div class="fc-title">${safeName}</div></div>
+                    <div class="fc-detail"><span>Email:</span> <span class="fc-value" style="font-size:12px;">${safeEmail}</span></div>
+                    <div class="fc-detail"><span>Phone:</span> <span class="fc-value">${safePhone}</span></div>
+                    <div class="fc-detail"><span>UID:</span> <span class="fc-value" style="font-size:11px;opacity:0.7;">${safeUid}</span></div>
                     <div style="display:flex; justify-content:space-between; margin-top:12px; background:rgba(255,255,255,0.03); padding:12px; border-radius:12px; border:1px solid var(--border);">
-                        <div style="text-align:center; flex:1;"><div style="font-size:10px; color:var(--text-muted); text-transform:uppercase; font-weight:700;">Deposit</div><div style="color:var(--success); font-weight:800; margin-top:4px; font-size:15px;">৳${u.deposit || 0}</div></div>
-                        <div style="text-align:center; flex:1; border-left:1px solid var(--border);"><div style="font-size:10px; color:var(--text-muted); text-transform:uppercase; font-weight:700;">Winning</div><div style="color:var(--warning); font-weight:800; margin-top:4px; font-size:15px;">৳${u.winning || 0}</div></div>
+                        <div style="text-align:center; flex:1;"><div style="font-size:10px; color:var(--text-muted); text-transform:uppercase; font-weight:700;">Deposit</div><div style="color:var(--success); font-weight:800; margin-top:4px; font-size:15px;">৳${deposit}</div></div>
+                        <div style="text-align:center; flex:1; border-left:1px solid var(--border);"><div style="font-size:10px; color:var(--text-muted); text-transform:uppercase; font-weight:700;">Winning</div><div style="color:var(--warning); font-weight:800; margin-top:4px; font-size:15px;">৳${winning}</div></div>
                     </div>
-                    <button class="btn btn-primary" style="width:100%; margin-top:12px;" onclick="editUserBalance('${u.uid}', ${u.deposit || 0}, ${u.winning || 0})"><i class="fas fa-edit"></i> Edit Balance</button>
-                    <button class="btn ${u.banned ? 'btn-success' : 'btn-danger'}" style="width:100%; margin-top:9px;" onclick="toggleUserBan('${u.uid}', ${u.banned ? 'true' : 'false'})">
+                    <button class="btn btn-primary" style="width:100%; margin-top:12px;" onclick="editUserBalance(${uidArg}, ${deposit}, ${winning})"><i class="fas fa-edit"></i> Edit Balance</button>
+                    <button class="btn ${u.banned ? 'btn-success' : 'btn-danger'}" style="width:100%; margin-top:9px;" onclick="toggleUserBan(${uidArg}, ${u.banned ? 'true' : 'false'})">
                         <i class="fas ${u.banned ? 'fa-unlock' : 'fa-ban'}"></i> ${u.banned ? 'UNBAN USER' : 'BAN USER'}
                     </button>
-                    ${u.banned ? `<div style="margin-top:9px;color:var(--danger);font-size:12px;font-weight:700;">BANNED: ${u.banReason || 'No reason provided'}</div>` : ''}
+                    ${u.banned ? `<div style="margin-top:9px;color:var(--danger);font-size:12px;font-weight:700;">BANNED: ${safeBanReason}</div>` : ''}
                 </div>`;
             });
         }
