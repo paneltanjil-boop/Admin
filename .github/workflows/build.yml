@@ -11,14 +11,27 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Arrange files
         run: |
-          mkdir -p app/src/main/java/com/etour/admin app/src/main/assets app/src/main/res/drawable
+          mkdir -p app/src/main/java/com/etour/admin app/src/main/assets/vendor app/src/main/res/drawable
           mv MainActivity.kt app/src/main/java/com/etour/admin/
           mv index.html app/src/main/assets/
           mv AndroidManifest.xml app/src/main/
           mv app-build.gradle app/build.gradle
           mv icon.png app/src/main/res/drawable/ic_launcher.png
+      - name: Vendor UI libs (SweetAlert2 অ্যাপের ভেতরে)
+        run: |
+          mkdir -p /tmp/v && cd /tmp/v
+          npm install --ignore-scripts --no-audit --no-fund sweetalert2@11.14.5 @sweetalert2/theme-dark@5
+          JS=$(find node_modules/sweetalert2 -name 'sweetalert2.all.min.js' | head -1)
+          CSS=$(find node_modules/@sweetalert2/theme-dark -name 'dark.min.css' | head -1)
+          if [ -z "$JS" ] || [ -z "$CSS" ]; then echo "::error::SweetAlert2 ফাইল পাওয়া যায়নি"; ls -R node_modules/@sweetalert2 | head -30; exit 1; fi
+          cp "$JS" "$GITHUB_WORKSPACE/app/src/main/assets/vendor/sweetalert2.all.min.js"
+          cp "$CSS" "$GITHUB_WORKSPACE/app/src/main/assets/vendor/dark.css"
+          ls -la "$GITHUB_WORKSPACE/app/src/main/assets/vendor"
       - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.7'
@@ -34,4 +47,3 @@ jobs:
         with:
           name: ETOUR-ADMIN-APK
           path: app/build/outputs/apk/debug/app-debug.apk
-          
