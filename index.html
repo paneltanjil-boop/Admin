@@ -2456,21 +2456,26 @@ const waLink = waNumber ? `https://wa.me/+880${waNumber}` : '';
 
         // ===== AUTO NOTIFY HELPER =====
         // notifications/{uid} এ লিখলে Cloud Function নিজে থেকে পুশ পাঠিয়ে দেয়
+        // ★ Cloudflare Worker সেটিং: নিচের দুটো মান নিজের মতো বদলান
+        const PUSH_WORKER_URL = 'https://etour-push.paneltanjil.workers.dev';
+        const PUSH_ADMIN_KEY  = 'ayKyyBBKNWSwAyiQOsr1HixAPIMYWXB4';
         async function notifyUser(uid, title, body, type, extra) {
-            // Realtime Database-এ লেখা হলে deployed pushOnNotification Cloud Function
-            // /notifications/{uid}/{nid} trigger করে OneSignal push পাঠাবে।
-            if (!uid) throw new Error('Notification recipient UID missing');
-            const payload = Object.assign({
-                title: String(title || ''),
-                body: String(body || ''),
-                type: type || 'admin',
-                time: new Date().toLocaleString(),
-                ts: Date.now(),
-                read: false
-            }, extra || {});
-            const notificationRef = await push(ref(db, 'notifications/' + uid), payload);
-            return notificationRef.key;
+            try {
+                await push(ref(db, 'notifications/' + uid), Object.assign({
+                    title, body, type: type || 'admin',
+                    time: new Date().toLocaleString(), read: false
+                }, extra || {}));
+            } catch(e) { console.warn('notifyUser failed', e); }
+            // ফোনে পুশ পাঠানো (Cloudflare Worker → OneSignal)
+            try {
+                fetch(PUSH_WORKER_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-Admin-Key': PUSH_ADMIN_KEY },
+                    body: JSON.stringify({ uid, title, body, type: type || 'admin', tournamentId: (extra && extra.tournamentId) || '' })
+                }).catch(e => console.warn('push worker failed', e));
+            } catch(e) { console.warn('push worker failed', e); }
         }
+
         // ===== WITHDRAWALS =====
         function loadWithdrawals() {
             onValue(ref(db, 'withdraw_requests'), s => {
@@ -2909,42 +2914,43 @@ const waLink = waNumber ? `https://wa.me/+880${waNumber}` : '';
         }
 
         window.sendNotification = async () => {
-            const title = document.getElementById('notif-title').value;
-            const body = document.getElementById('notif-body').value;
+            const title = document.getElementById('notif-title').value.trim();
+            const body = document.getElementById('notif-body').value.trim();
             const target = document.getElementById('notif-target').value;
             if(!title || !body) return Swal.fire('Error', 'Fill all fields', 'error');
 
             const notifData = {
                 title, body,
                 time: new Date().toLocaleString(),
+                read: false,
                 type: 'admin_broadcast'
             };
 
             try {
-                let recipientUids = [];
+                let recipients = [];
                 if(target === 'all') {
-                    recipientUids = [...new Set(allUsers.map(u => u.uid).filter(Boolean))];
+                    recipients = [...new Set((allUsers || []).map(u => u && u.uid).filter(Boolean))];
                 } else {
                     const tid = document.getElementById('notif-tournament').value;
-                    if(!tid) throw new Error('Tournament নির্বাচন করুন');
+                    if(!tid) return Swal.fire('Error', 'Select a tournament', 'error');
                     const tSnap = await get(ref(db, `tournaments/${tid}`));
                     const t = tSnap.val();
-                    recipientUids = t && t.participants ? Object.keys(t.participants) : [];
-                    if(!recipientUids.length) throw new Error('এই Tournament-এ কোনো Participant নেই');
+                    recipients = t && t.participants ? Object.keys(t.participants) : [];
+                    notifData.tournamentId = tid;
                 }
-                if(!recipientUids.length) throw new Error('কোনো প্রাপক পাওয়া যায়নি');
-                await Promise.all(recipientUids.map(uid => push(ref(db, `notifications/${uid}`), {
-                    ...notifData,
-                    ...(target === 'all' ? {} : { tournamentId: document.getElementById('notif-tournament').value })
-                })));
-                Swal.fire({icon:'success', title:'Notification saved', text:`${recipientUids.length} জনের জন্য নোটিফিকেশন তৈরি হয়েছে। ফোনে Push পেতে Firebase pushOnNotification Function Deploy থাকা প্রয়োজন।`, timer:2600, showConfirmButton:true});
-            } catch(e) {
-                console.error('sendNotification failed', e);
-                Swal.fire('পাঠানো যায়নি', e && e.message ? e.message : 'Database write failed', 'error');
-                return;
+                if(!recipients.length) return Swal.fire('Error', 'No notification recipients found', 'error');
+
+                await Promise.all(recipients.map(uid =>
+                    push(ref(db, `notifications/${uid}`), notifData)
+                ));
+
+                Swal.fire({icon:'success', title:'Notification saved', text:`${recipients.length} recipient(s)`, timer:1800, showConfirmButton:false});
+                document.getElementById('notif-title').value = "";
+                document.getElementById('notif-body').value = "";
+            } catch(err) {
+                console.error('sendNotification failed:', err);
+                Swal.fire('Notification failed', err && err.message ? err.message : 'Database write failed', 'error');
             }
-            document.getElementById('notif-title').value = "";
-            document.getElementById('notif-body').value = "";
         };
 
         // ===== ASSIGN PRIVATE ROOM ACCESS TO ONE PARTICIPANT =====

@@ -1,0 +1,16 @@
+ETOUR ADMIN MERGE FIX — নোট
+
+ভিত্তি: Latest Admin-main (4) Source।
+তুলনার রেফারেন্স: পুরোনো Admin-main (3)-এর Notification ব্যবস্থা।
+
+যা পরিবর্তন করা হয়েছে:
+১. পুরোনো notifyUser() ফিরিয়ে আনা হয়েছে—Firebase Realtime Database-এ নোটিফিকেশন লেখা এবং Cloudflare Worker → OneSignal Push Request দুটোই আছে।
+২. Latest Admin-এর অন্য HTML/ফিচারগুলো অপরিবর্তিত রাখা হয়েছে।
+৩. Manual Broadcast-এ সব recipient-এর database write শেষ না হওয়া পর্যন্ত Success দেখাবে না; recipient না থাকলে বা write ব্যর্থ হলে Error দেখাবে।
+
+গুরুত্বপূর্ণ:
+- এটি Source ZIP, APK নয়। এই Source থেকে নতুন APK Build করতে হবে।
+- পুরোনো Source-এর Cloudflare Worker URL ও Admin Key পুনরুদ্ধার করা হয়েছে। Key প্রকাশ হয়ে থাকলে Cloudflare-এ rotate করে নিরাপদে update করো।
+- Cloudflare Worker চালু থাকতে হবে এবং তার OneSignal REST API Key ও External ID mapping সঠিক হতে হবে।
+- Firebase Database Rules-এ Admin-এর notifications/{uid} লেখার অনুমতি থাকতে হবে।
+- প্রথমে একটি Test Account-এ পরীক্ষা করো। এখানে থেকে Live Cloudflare/OneSignal delivery বা Firebase deployment যাচাই করা সম্ভব নয়।
