@@ -32,6 +32,9 @@ class MainActivity : Activity() {
         s.mediaPlaybackRequiresUserGesture = false
         s.setSupportMultipleWindows(true)
         s.javaScriptCanOpenWindowsAutomatically = true
+        s.allowFileAccess = false
+        s.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        WebView.setWebContentsDebuggingEnabled(false)
 
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -42,8 +45,8 @@ class MainActivity : Activity() {
                 loader.shouldInterceptRequest(r.url)
 
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
-                if (r.url.host == "appassets.androidplatform.net") return false
-                try { startActivity(Intent(Intent.ACTION_VIEW, r.url)) } catch (_: Exception) {}
+                if (r.url.scheme == "https" && r.url.host == "appassets.androidplatform.net") return false
+                openExternal(r.url)
                 return true
             }
         }
@@ -62,7 +65,7 @@ class MainActivity : Activity() {
                 val t = WebView(this@MainActivity)
                 t.webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(x: WebView, r: WebResourceRequest): Boolean {
-                        try { startActivity(Intent(Intent.ACTION_VIEW, r.url)) } catch (_: Exception) {}
+                        openExternal(r.url)
                         return true
                     }
                 }
@@ -74,6 +77,13 @@ class MainActivity : Activity() {
 
         if (savedInstanceState == null) web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
         else web.restoreState(savedInstanceState)
+    }
+
+    // শুধু https/http/mailto/tel বাইরে খুলবে; intent:, file:, content: ইত্যাদি বন্ধ
+    private fun openExternal(u: android.net.Uri?) {
+        val scheme = u?.scheme?.lowercase() ?: return
+        if (scheme != "https" && scheme != "http" && scheme != "mailto" && scheme != "tel") return
+        try { startActivity(Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
     }
 
     override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); web.saveState(out) }
